@@ -103,6 +103,7 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
     ['unchecked assertion is over another challenge', unchecked(device(credentialRp), assertFor(credentialRp), { bind: () => bytes() }), /invalid WebAuthn ES256 signature/],
     ['unchecked assertion reports the other clientDataJSON shape', unchecked(device(credentialRp), assertFor(credentialRp, f, true)), /invalid WebAuthn ES256 signature/],
     ['device reports a policy its credential does not sign under', Object.create(good, { policy: { value: webauthnPolicy('com', origin) } }), /RP mismatch/],
+    ['device reports a key its credential does not sign under', Object.create(good, { pk: { value: softwarePasskey().pk } }), /invalid WebAuthn ES256 signature/],
   ] as const) {
     for (const deploy of [CustodyAccount.deploy, CustodyAccount.deployDormant]) {
       await assert.rejects(deploy(providers, {}, deviceAtId(initial, 0n), generateEncKeyPair()), (error: unknown) => {
