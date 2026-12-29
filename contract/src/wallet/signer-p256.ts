@@ -2,7 +2,7 @@ import { p256 } from '@noble/curves/nist.js';
 import { approvalDomain, checkedDeviceId } from './approval.js';
 import { pureCircuits } from './contract.js';
 import {
-  assertionMaterial, clientDataJSON, clientDataJSONChromeGrease, webauthnPolicy, validateP256Key,
+  assertionMaterial, clientDataJSON, clientDataJSONChromeGrease, equalBytes, webauthnPolicy, validateP256Key,
   type AssertionProvider, type P256PublicKey, type WebAuthnPolicy,
 } from './webauthn.js';
 import type { CallContext, DeviceBinding, EnrolledDevice, GrantContext } from './signer.js';
@@ -56,20 +56,26 @@ export class P256Device {
   }
 }
 
-/** The device returned no signature that verifies under the key and policy it
- * reports. `cause` is the adapter, browser or verification error. */
+/** The device's boot commitment is not to the key and policy it reports, or it
+ * returned no signature that verifies under them. `cause` is the adapter,
+ * browser or verification error. */
 export class UnusableP256DeviceError extends Error {
   constructor(cause: unknown) {
-    super(`P-256 device failed its trial signature: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    super(`P-256 initial device is unusable: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
     this.name = 'UnusableP256DeviceError';
   }
 }
 
-/** Request one signature over a fresh challenge and verify it here against
- * the key and policy the device reports. A boot commitment fixes both, and a
- * device object from another build may not check its own assertions. */
-export async function requireUsableP256Device(device: EnrolledDevice<P256Device>): Promise<void> {
+/** Check that `boot` is the commitment this build derives for `salt` from the
+ * key and policy the device reports, then request one signature over a fresh
+ * challenge and verify it here against the same two. A boot commitment fixes
+ * both, and a device object from another build may derive its commitment or
+ * check its assertions differently. */
+export async function requireUsableP256Device(device: EnrolledDevice<P256Device>, salt: Uint8Array, boot: Uint8Array): Promise<void> {
   try {
+    if (!equalBytes(boot, pureCircuits.derive_boot_commitment_with_p256(salt, device.pk, device.policy))) {
+      throw new Error('boot commitment does not open under the reported key and policy');
+    }
     const challenge = globalThis.crypto.getRandomValues(new Uint8Array(32));
     const auth = await device.sign(challenge, 0n);
     const bound = pureCircuits.bind_device_challenge(checkedDeviceId(device.deviceId), challenge);

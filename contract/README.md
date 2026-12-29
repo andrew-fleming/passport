@@ -384,9 +384,10 @@ A P-256 boot commitment fixes the public key, RP hash and origin, and
 activation checks only its opening, never a signature. `CustodyAccount.deploy`
 and `deployDormant` therefore ask a P-256 initial device for one
 [trial signature](WEBAUTHN.md#credential-and-operation-binding) and refuse to
-deploy if it does not verify. The contract makes no such check. An account
-activated with a passkey that cannot sign is reached only by recovery, under
-the same `opts.recovery` condition.
+deploy if it does not verify, or if the device's boot commitment is not the
+one derived from the key and policy it reports. The contract makes neither
+check. An account activated with a passkey that cannot sign is reached only
+by recovery, under the same `opts.recovery` condition.
 
 [WEBAUTHN.md](WEBAUTHN.md) specifies the exact P-256 profile and exclusions.
 The Ledger pilot adds a Boolean selector to the P-256 authorisation ABI;

@@ -563,9 +563,10 @@ export class CustodyAccount {
    * handle. Split out so the bootstrap conformance probes (test 10) can
    * exercise the pre-activation faults. The initial device's arm selects
    * the boot commitment's DST, and thereby which arm's activation circuit
-   * can match it. A P-256 initial device is first asked for one trial
-   * signature. If none verifies under the key and policy the device reports,
-   * this throws `UnusableP256DeviceError` before contacting a provider.
+   * can match it. A P-256 initial device must commit to the key and policy
+   * it reports, and is then asked for one trial signature under them. If
+   * either check fails, this throws `UnusableP256DeviceError` before
+   * contacting a provider.
    */
   static async deployDormant(
     providers: any,
@@ -583,21 +584,22 @@ export class CustodyAccount {
     // build may not check its envelope.
     if (initialDevice.arm === 'k256') requireK256DeviceEnvelope(initialDevice);
     const birth = recoveryAtBirth(opts?.recovery);
+    // kernel.self() is not available in the constructor, so the initial
+    // entry cannot be inserted at deploy time; the constructor stores a
+    // salted boot commitment and the arm's activate_initial_device inserts
+    // the real address-bound entry immediately after (see the contract's
+    // `boot` cell for the full rationale).
+    const salt = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(salt);
+    const boot = initialDevice.bootCommitment(salt);
     // Activation checks the commitment only, never a signature. Refuse a
-    // passkey that cannot sign under the policy it reports before deploying.
-    if (initialDevice.arm === 'p256') await requireUsableP256Device(deviceAtId(initialDevice, 0n));
+    // passkey whose commitment is not to the key and policy it reports, or
+    // that cannot sign under them, before deploying.
+    if (initialDevice.arm === 'p256') await requireUsableP256Device(deviceAtId(initialDevice, 0n), salt, boot);
     return withProviderLock(providers.privateStateProvider, async () => {
       const privateStateId = freshPrivateStateId();
       const network = await verifiedFixedAccountNetwork(providers, opts?.network);
       const initialPrivateState = { ...emptyCoinStore(encKeys.secretKey), deploymentNetwork: storeBootstrapNetwork(network.configuration) };
-      // kernel.self() is not available in the constructor, so the initial
-      // entry cannot be inserted at deploy time; the constructor stores a
-      // salted boot commitment and the arm's activate_initial_device inserts
-      // the real address-bound entry immediately after (see the contract's
-      // `boot` cell for the full rationale).
-      const salt = new Uint8Array(32);
-      globalThis.crypto.getRandomValues(salt);
-      const boot = initialDevice.bootCommitment(salt);
       // The full deploy exceeds per-block limits, so the account deploys in
       // waves: the initial device's arm first, the other arm's verifier keys
       // by maintenance update (see wave-deploy.ts).

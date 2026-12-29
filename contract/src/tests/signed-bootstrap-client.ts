@@ -18,7 +18,8 @@ import {
   serializeSignedBootstrapRecord, deserializeSignedBootstrapRecord, validateRetainedApproval,
 } from '../wallet/signed-bootstrap.js';
 import {
-  CHROME_GREASE_VALUE, createBrowserCredential, parseES256Signature, webauthnPolicy, type AssertionProvider,
+  CHROME_GREASE_VALUE, createBrowserCredential, parseES256Signature, webauthnPolicy,
+  type AssertionProvider, type P256PublicKey, type WebAuthnPolicy,
 } from '../wallet/webauthn.js';
 import { softwarePasskey, sha256, TEST_ORIGIN, TEST_RP } from './p256-fixtures.js';
 
@@ -95,6 +96,9 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
         sig: parseES256Signature(a.signature), chrome_grease: grease, use_counter, device_id: 0n };
     } } });
   const good = device(credentialRp, assertFor(credentialRp));
+  // A device from another build: its own bootCommitment derives from other inputs.
+  const committingTo = (pk: P256PublicKey, policy: WebAuthnPolicy): P256Device =>
+    Object.create(good, { bootCommitment: { value: (salt: Uint8Array) => c.derive_boot_commitment_with_p256(salt, pk, policy) } });
   for (const [name, initial, cause] of [
     ['assertion provider refuses the RP ID', device('com'), /^SecurityError$/],
     ['adapter receives another RP ID', device('com', assertFor(credentialRp)), /RP mismatch/],
@@ -104,6 +108,8 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
     ['unchecked assertion reports the other clientDataJSON shape', unchecked(device(credentialRp), assertFor(credentialRp, f, true)), /invalid WebAuthn ES256 signature/],
     ['device reports a policy its credential does not sign under', Object.create(good, { policy: { value: webauthnPolicy('com', origin) } }), /RP mismatch/],
     ['device reports a key its credential does not sign under', Object.create(good, { pk: { value: softwarePasskey().pk } }), /invalid WebAuthn ES256 signature/],
+    ['device commits to a key it does not report', committingTo(softwarePasskey().pk, good.policy), /boot commitment does not open/],
+    ['device commits to a policy it does not report', committingTo(good.pk, webauthnPolicy('com', origin)), /boot commitment does not open/],
   ] as const) {
     for (const deploy of [CustodyAccount.deploy, CustodyAccount.deployDormant]) {
       await assert.rejects(deploy(providers, {}, deviceAtId(initial, 0n), generateEncKeyPair()), (error: unknown) => {
