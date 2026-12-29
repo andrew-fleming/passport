@@ -101,7 +101,12 @@ initial `P256Device`, including one whose credential
 `createBrowserCredential` has already tested and one built by another
 version of this library. A refusal throws `UnusableP256DeviceError` before
 any provider is contacted, with the adapter, browser or verification error
-as its `cause`.
+as its `cause`. A cancelled, denied or timed-out prompt is refused the same
+way, with the browser's `NotAllowedError` or `AbortError` as the `cause`.
+`NotAllowedError` is the browser's catch-all and also covers a credential
+that is not available, so the wallet does not separate a cancelled prompt
+from an unusable passkey. A caller that offers a retry branches on
+`cause.name`.
 
 These checks belong to `CustodyAccount.deploy` and `deployDormant`, not to
 the contract. `activate_initial_device_with_p256` accepts any key and policy

@@ -88,6 +88,8 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
   };
   // Stands in for a browser, which refuses an RP ID that is not valid for the origin.
   const refuse = async (): Promise<never> => { throw new DOMException('RP ID is not valid for this origin', 'SecurityError'); };
+  // Stands in for a browser whose prompt is cancelled or times out.
+  const cancel = async (): Promise<never> => { throw new DOMException('The operation either timed out or was not allowed', 'NotAllowedError'); };
   const device = (rpId: string, assertion: AssertionProvider = refuse) => new P256Device(f.pk, rpId, origin, assertion);
   // A device from another build: sign returns the authenticator's fields unchecked.
   const unchecked = (reported: P256Device, assertion: AssertionProvider, { bind = c.bind_device_challenge, grease = false } = {}): P256Device =>
@@ -102,6 +104,7 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
     Object.create(good, { bootCommitment: { value: (salt: Uint8Array) => c.derive_boot_commitment_with_p256(salt, pk, policy) } });
   for (const [name, initial, cause] of [
     ['assertion provider refuses the RP ID', device('com'), /^SecurityError$/],
+    ['prompt is cancelled or times out', device(credentialRp, cancel), /^NotAllowedError$/],
     ['adapter receives another RP ID', device('com', assertFor(credentialRp)), /RP mismatch/],
     ['unchecked assertion carries another RP ID', unchecked(device('com'), assertFor(credentialRp)), /RP mismatch/],
     ['unchecked assertion is signed by another key', unchecked(device(credentialRp), assertFor(credentialRp, softwarePasskey())), /invalid WebAuthn ES256 signature/],

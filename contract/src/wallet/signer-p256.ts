@@ -58,7 +58,8 @@ export class P256Device {
 
 /** The device's boot commitment is not to the key and policy it reports, or it
  * returned no signature that verifies under them. `cause` is the adapter,
- * browser or verification error. */
+ * browser or verification error, including a cancelled prompt's
+ * `NotAllowedError`. */
 export class UnusableP256DeviceError extends Error {
   constructor(cause: unknown) {
     super(`P-256 initial device is unusable: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
