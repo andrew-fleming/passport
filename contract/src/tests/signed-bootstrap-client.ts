@@ -10,7 +10,8 @@ import { CustodyAccount } from '../wallet/account.js';
 import { generateEncKeyPair } from '../wallet/inbox.js';
 import { FQ } from '../wallet/recovery.js';
 import { JUBJUB_R, JubjubDevice, deviceAtId } from '../wallet/signer.js';
-import { P256Device, UnusableP256DeviceError } from '../wallet/signer-p256.js';
+import { P256Device } from '../wallet/signer-p256.js';
+import { UnusableP256DeviceError, requireUsableP256Device } from '../index.js';
 import {
   TemporaryBootstrapKey, deriveBootstrapNetwork, assertBootstrapNetwork, fixedAccountNetwork,
   createSignedBootstrapRecord, retainBootstrapCredential, assertBootstrapRegistrationAllowed,
@@ -136,6 +137,10 @@ test('legacy P-256 deployment verifies a trial signature under the reported key 
     assert.notDeepEqual(challenges[0], challenges[1]);
   }
   assert.equal(networkReads, 2 * usable.length);
+  // A client that deploys another way makes the same checks through the package entry point.
+  const salt = bytes();
+  await requireUsableP256Device(deviceAtId(good, 0n), salt, good.bootCommitment(salt));
+  await assert.rejects(requireUsableP256Device(deviceAtId(good, 0n), salt, bytes()), UnusableP256DeviceError);
 });
 
 test('bootstrap records reject invalid temporary keys before checking their commitment', () => {

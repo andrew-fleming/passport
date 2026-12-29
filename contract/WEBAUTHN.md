@@ -106,7 +106,9 @@ as its `cause`.
 These checks belong to `CustodyAccount.deploy` and `deployDormant`, not to
 the contract. `activate_initial_device_with_p256` accepts any key and policy
 that open the boot commitment, so a client that deploys another way must
-make the same checks.
+make the same checks. `requireUsableP256Device(deviceAtId(device, 0n), salt,
+boot)` makes both for the salt and boot commitment about to be deployed, and
+throws the same error.
 
 ```ts
 const credential = await createBrowserCredential(

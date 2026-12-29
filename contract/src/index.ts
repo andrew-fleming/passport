@@ -9,6 +9,8 @@ export {
   JubjubDevice,
   K256Device,
   P256Device,
+  UnusableP256DeviceError,
+  requireUsableP256Device,
   deviceAtId,
   deviceEnrolmentEntry,
   JubjubGrantee,
